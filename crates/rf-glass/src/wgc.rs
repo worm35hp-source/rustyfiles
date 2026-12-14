@@ -112,6 +112,10 @@ impl Access {
 /// Reads `graphicsCaptureWithoutBorder`. READ only (`CheckAccess`): `RequestAccessAsync` may put a consent prompt on the screen and is
 /// never called.
 pub(super) fn access() -> Access {
+    let build = super::osver::build();
+    if !super::osver::can_probe_capture_session(build) {
+        return Access::Not(format!("Windows build {build} has no per-session window exclusion list; using Desktop Duplication"));
+    }
     let status = AppCapability::Create(&HSTRING::from("graphicsCaptureWithoutBorder")).and_then(|c| c.CheckAccess());
     match status {
         Ok(AppCapabilityAccessStatus::Allowed) => Access::Allowed,
@@ -679,6 +683,10 @@ impl SessionMonitor {
 
     /// `open` with a number of pool buffers of its own (the measurements compare them).
     pub(super) unsafe fn open_with(g: &Gpu, hmon: isize, power: Power, buffers: i32) -> Result<SessionMonitor, String> {
+        let build = super::osver::build();
+        if !super::osver::can_probe_capture_session(build) {
+            return Err(format!("Windows build {build} has no per-session window exclusion list"));
+        }
         let (rect, hz) = monitor_info(hmon).ok_or("the monitor is gone")?;
         let step = |what: &str| {
             let what = what.to_string();

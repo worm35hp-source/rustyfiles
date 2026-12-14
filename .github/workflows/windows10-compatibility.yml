@@ -3,7 +3,7 @@ name: Windows 10 compatibility build
 # Builds a test archive only. Never installs the shell, signs, or publishes a release.
 on:
   push:
-    branches: [windows10-compatibility, win10-next]
+    branches: [windows10-compatibility, win10-next, win10-mica-shell]
   workflow_dispatch:
 
 permissions:
@@ -28,6 +28,8 @@ jobs:
         run: cargo build --locked --release -p rf-app -p rf-dialog -p rf-shellguard -p rf-elevate -p rf-launcher
       - name: Test safe rendering mode
         run: cargo test --locked --release -p rf-app --lib no_backdrop_overrides_every_material_and_preserves_normal_choices
+      - name: Test compatibility Mica palette
+        run: cargo test --locked --release -p rf-app --lib compatibility_mica_stays_near_base_and_alt_has_more_tint
       - name: Collect binaries
         shell: pwsh
         run: |
@@ -44,7 +46,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/win10-import-inventory.py win10-test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Copy-Item scripts/Test-WindowsImports.ps1 win10-test
+          Copy-Item scripts/Test-WindowsImports.ps1, scripts/Start-CompatibilityTest.ps1, docs/windows10-compatibility.md win10-test
       - name: Audit imports on build runner (not Windows 10)
         shell: powershell
         continue-on-error: true

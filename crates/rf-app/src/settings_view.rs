@@ -2563,7 +2563,9 @@ fn accent_card(p: &Palette, s: &Settings) -> AnyElement {
 fn backdrop_card(p: &Palette, s: &Settings) -> AnyElement {
     // On a Windows without materials (before Windows 11 22H2, issue 24) the windows are "Solid" whatever was chosen, and that is the
     // one choice shown: a list of four materials that all look the same would be a lie.
-    let choices = if crate::settings::materials_available() {
+    let choices = if crate::settings::no_backdrop() {
+        vec![(BackdropPref::Solid, t!("Düz").into())]
+    } else if crate::settings::materials_available() {
         vec![
             (BackdropPref::Mica, "Mica".into()),
             (BackdropPref::MicaAlt, "Mica Alt".into()),

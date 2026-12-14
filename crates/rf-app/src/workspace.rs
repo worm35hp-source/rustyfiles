@@ -9639,7 +9639,9 @@ impl Render for Workspace {
             self.glass_failed = false;
         }
         let backdrop = if crate::glass::forced() { BackdropPref::Glass } else { backdrop };
-        let backdrop = if backdrop == BackdropPref::Glass && self.glass_failed { BackdropPref::Mica } else { backdrop };
+        let backdrop = if backdrop == BackdropPref::Glass && self.glass_failed {
+            if crate::settings::materials_available() { BackdropPref::Mica } else { BackdropPref::Solid }
+        } else { backdrop };
         // (and it asks for no glass, Acrylic or tinted Mica of its own: the palette paints it; so does the pure black theme, whose
         // black must not let anything through)
         let black = crate::settings::theme_override() == crate::settings::ThemePref::Black;
@@ -9668,6 +9670,9 @@ impl Render for Workspace {
                 self.start_glass(p.dark, window, cx);
             }
         }
+        // No native Mica on Windows 10: while glass is starting or has failed, paint a
+        // matte surface instead of relying on the translucent palette over an absent material.
+        let p = if !crate::settings::materials_available() && (backdrop == BackdropPref::Solid || (backdrop == BackdropPref::Glass && !self.glass_shown)) { p.matte() } else { p };
         // the theme changed: the glass changes its tint
         if self.glass_hwnd != 0 && self.glass_dark != Some(p.dark) {
             self.glass_dark = Some(p.dark);

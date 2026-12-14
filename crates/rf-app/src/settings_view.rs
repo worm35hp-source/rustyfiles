@@ -1648,6 +1648,7 @@ fn ask_shell_on(guard: std::path::PathBuf, window: &mut Window, cx: &mut App, th
         if rx.await == Ok(0) {
             if let Err(e) = rf_win::shell_switch::set(&guard, true) {
                 log::warn!("shell switch on: {e}");
+                return; // the registry write failed; do not enable the Dock or report shell mode
             }
             cx.update(|cx| {
                 // the Dock is the shell then: its switch goes on with this one (issue 1085)
@@ -2574,6 +2575,14 @@ fn backdrop_card(p: &Palette, s: &Settings) -> AnyElement {
             // a product name: only the "(experimental)" is translated
             (BackdropPref::Glass, "HyperGlass".into()),
         ]
+    } else if crate::settings::mica_emulation_available() {
+        vec![
+            (BackdropPref::Mica, "Mica (compat.)".into()),
+            (BackdropPref::MicaAlt, "Mica Alt (compat.)".into()),
+            (BackdropPref::Solid, t!("Düz").into()),
+            (BackdropPref::Acrylic, t!("Akrilik").into()),
+            (BackdropPref::Glass, "HyperGlass".into()),
+        ]
     } else {
         // Windows 10: Acrylic and HyperGlass for the main window only (issue 78); Mica left the window see-through there
         vec![
@@ -2584,7 +2593,7 @@ fn backdrop_card(p: &Palette, s: &Settings) -> AnyElement {
     };
     let control = dropdown("backdrop", p, s.backdrop_in_use(), choices, |s, v| s.backdrop = v);
     let mut notes: Vec<String> = Vec::new();
-    if !crate::settings::materials_available() && s.backdrop_in_use() != BackdropPref::Solid {
+    if !crate::settings::materials_available() && matches!(s.backdrop_in_use(), BackdropPref::Acrylic | BackdropPref::Glass) {
         notes.push(t!("Bu Windows sürümünde malzeme yalnızca ana pencereye uygulanır; menüler ve açılır pencereler düz kalır.").to_string());
     }
     if s.backdrop_in_use() == BackdropPref::Glass || crate::glass::forced() {

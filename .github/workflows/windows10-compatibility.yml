@@ -26,6 +26,8 @@ jobs:
         run: cargo test --locked -p rf-glass --lib osver::tests
       - name: Build x64 test binaries
         run: cargo build --locked --release -p rf-app -p rf-dialog -p rf-shellguard -p rf-elevate -p rf-launcher
+      - name: Test safe rendering mode
+        run: cargo test --locked --release -p rf-app --lib no_backdrop_overrides_every_material_and_preserves_normal_choices
       - name: Collect binaries
         shell: pwsh
         run: |

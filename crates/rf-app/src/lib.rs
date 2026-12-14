@@ -862,6 +862,8 @@ pub fn main() {
         .format_timestamp_millis()
         .init();
     start_mark("logging");
+    log::info!(target: "rustyfiles::start", "Windows build: {}; system backdrops: {}; capture session candidate: {}",
+        rf_win::osver::build(), rf_win::osver::system_backdrops(), rf_win::osver::can_probe_capture_session(rf_win::osver::build()));
     // `rustyfiles --shell-restart [--log=<filter>|--log=off]`: the running shell host (or dock) ends and starts again, the guard does not
     // count it as a crash; with `--log` the new one logs with that filter (kept in log-filter.txt until `--log=off`)
     if std::env::args().nth(1).as_deref() == Some("--shell-restart") {

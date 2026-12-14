@@ -2475,7 +2475,24 @@ pub fn command_bar_height() -> u8 {
 }
 
 pub fn solid_backdrop() -> bool {
-    SOLID.load(Ordering::Relaxed) || (!materials_available() && !MAIN_ONLY.load(Ordering::Relaxed))
+    no_backdrop() || SOLID.load(Ordering::Relaxed) || (!materials_available() && !MAIN_ONLY.load(Ordering::Relaxed))
+}
+
+/// The diagnostic override must disable native AND legacy window effects.
+pub fn no_backdrop() -> bool {
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var_os("RUSTYFILES_NO_BACKDROP").is_some())
+}
+
+/// The effective main-window material, without changing the saved preference.
+fn resolve_backdrop(pref: BackdropPref, native: bool, disabled: bool) -> BackdropPref {
+    if disabled {
+        BackdropPref::Solid
+    } else if native || main_window_only(pref) {
+        pref
+    } else {
+        BackdropPref::Solid
+    }
 }
 
 /// The materials a Windows without Windows 11's materials (Windows 10) still gives the MAIN window: Acrylic, as the old blur behind
@@ -2491,7 +2508,7 @@ pub fn main_window_only(b: BackdropPref) -> bool {
 /// `RUSTYFILES_NO_BACKDROP=1` answers "no" on any Windows, to look at that state on a developer's PC. Read once.
 pub fn materials_available() -> bool {
     static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *V.get_or_init(|| std::env::var_os("RUSTYFILES_NO_BACKDROP").is_none() && rf_win::osver::system_backdrops())
+    *V.get_or_init(|| !no_backdrop() && rf_win::osver::system_backdrops())
 }
 
 /// Whether rustyfiles's own HyperGlass (D3D11 + DirectComposition) may attach to the dock and glass popups.
@@ -2500,7 +2517,7 @@ pub fn materials_available() -> bool {
 /// does, issue 78). `RUSTYFILES_NO_BACKDROP=1` still turns it off for testing the plain fallback.
 pub fn glass_available() -> bool {
     static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *V.get_or_init(|| glass_available_for(std::env::var_os("RUSTYFILES_NO_BACKDROP").is_some()))
+    *V.get_or_init(|| glass_available_for(no_backdrop()))
 }
 
 /// Pure check behind [`glass_available`].
@@ -2722,7 +2739,7 @@ impl Settings {
     /// The material the windows really have: the chosen one, or "Solid" on a Windows without materials. The setting itself is left
     /// as it is (the same file may be read on a Windows 11 later).
     pub fn backdrop_in_use(&self) -> BackdropPref {
-        if materials_available() || main_window_only(self.backdrop) { self.backdrop } else { BackdropPref::Solid }
+        resolve_backdrop(self.backdrop, materials_available(), no_backdrop())
     }
 
     /// Brings settings written by older versions up to date.
@@ -4115,6 +4132,20 @@ dock_own_notifications = 3
         assert!(parsed.vertical_tabs);
         assert_eq!(parsed.vertical_tabs_width, 240.0);
         assert!(parsed.vertical_tabs_collapsed);
+    }
+
+    #[test]
+    fn no_backdrop_overrides_every_material_and_preserves_normal_choices() {
+        use super::BackdropPref::*;
+        for p in [Mica, MicaAlt, Acrylic, Solid, Glass] {
+            assert_eq!(super::resolve_backdrop(p, true, true), Solid);
+            assert_eq!(super::resolve_backdrop(p, false, true), Solid);
+            assert_eq!(super::resolve_backdrop(p, true, false), p);
+        }
+        assert_eq!(super::resolve_backdrop(Mica, false, false), Solid);
+        assert_eq!(super::resolve_backdrop(MicaAlt, false, false), Solid);
+        assert_eq!(super::resolve_backdrop(Acrylic, false, false), Acrylic);
+        assert_eq!(super::resolve_backdrop(Glass, false, false), Glass);
     }
 
     #[test]

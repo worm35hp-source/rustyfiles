@@ -9519,7 +9519,8 @@ impl Workspace {
     /// The glass is not kept: the engine lets go of the window, the settings page gets the reason and the next render puts Mica on. The
     /// saved setting stays; choosing it again (or another one and back) tries again.
     fn give_up_glass(&mut self, why: String, cx: &mut Context<Self>) {
-        log::warn!("glass: giving up on this window, Mica is used: {why}");
+        let fallback = if crate::settings::materials_available() { "Mica" } else { "Solid" };
+        log::warn!("glass: giving up on this window, {fallback} is used: {why}");
         if self.glass_hwnd != 0 {
             rf_win::glass::detach(self.glass_hwnd);
             crate::glass::set_shown(self.glass_hwnd, false);

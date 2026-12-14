@@ -1,0 +1,39 @@
+name: Windows 10 compatibility build
+
+# Builds a test archive only. Never installs the shell, signs, or publishes a release.
+on:
+  push:
+    branches: [windows10-compatibility]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: win10-compat-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: win10-compat-x64
+      - name: Test Windows capability rules
+        run: cargo test --locked -p rf-glass --lib osver::tests
+      - name: Build x64 test binaries
+        run: cargo build --locked --release -p rf-app -p rf-dialog -p rf-shellguard -p rf-elevate -p rf-launcher
+      - name: Collect binaries
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory win10-test -Force | Out-Null
+          $a = 'target/release'
+          Copy-Item "$a/rustyfiles.exe", "$a/directlook.exe", "$a/rustyfiles-shellguard.exe", "$a/rustyfiles-elevated.exe", "$a/rustyfiles-launcher.exe", "$a/rustyfiles_dialog.dll", LICENSE win10-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustyfiles-win10-x64-${{ github.sha }}
+          path: win10-test
+          if-no-files-found: error

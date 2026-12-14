@@ -430,7 +430,7 @@ pub fn cleartype_popup_fill(p: &Palette) -> Option<Hsla> {
 /// is the chosen material (`settings::main_window_only`, issue 78). Popups never ask this.
 pub fn main_window_material(wanted: WindowBackgroundAppearance) -> WindowBackgroundAppearance {
     match wanted {
-        WindowBackgroundAppearance::Blurred if !crate::settings::materials_available() => WindowBackgroundAppearance::Blurred,
+        WindowBackgroundAppearance::Blurred if !crate::settings::materials_available() && !crate::settings::no_backdrop() => WindowBackgroundAppearance::Blurred,
         _ => window_material(wanted),
     }
 }

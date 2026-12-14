@@ -2485,14 +2485,23 @@ pub fn no_backdrop() -> bool {
 }
 
 /// The effective main-window material, without changing the saved preference.
-fn resolve_backdrop(pref: BackdropPref, native: bool, disabled: bool) -> BackdropPref {
+fn resolve_backdrop(pref: BackdropPref, native: bool, emulated: bool, disabled: bool) -> BackdropPref {
     if disabled {
         BackdropPref::Solid
-    } else if native || main_window_only(pref) {
+    } else if native || main_window_only(pref) || (emulated && matches!(pref, BackdropPref::Mica | BackdropPref::MicaAlt)) {
         pref
     } else {
         BackdropPref::Solid
     }
+}
+
+/// Whether to offer an opaque, accent-tinted approximation of Mica on older Windows.
+/// Do not use this on an unknown build or in the diagnostic safe mode.
+pub fn mica_emulation_available() -> bool {
+    #[cfg(target_os = "windows")]
+    { !no_backdrop() && !materials_available() && rf_win::osver::build() >= 19041 }
+    #[cfg(not(target_os = "windows"))]
+    { false }
 }
 
 /// The materials a Windows without Windows 11's materials (Windows 10) still gives the MAIN window: Acrylic, as the old blur behind
@@ -2739,7 +2748,7 @@ impl Settings {
     /// The material the windows really have: the chosen one, or "Solid" on a Windows without materials. The setting itself is left
     /// as it is (the same file may be read on a Windows 11 later).
     pub fn backdrop_in_use(&self) -> BackdropPref {
-        resolve_backdrop(self.backdrop, materials_available(), no_backdrop())
+        resolve_backdrop(self.backdrop, materials_available(), mica_emulation_available(), no_backdrop())
     }
 
     /// Brings settings written by older versions up to date.
@@ -4138,14 +4147,15 @@ dock_own_notifications = 3
     fn no_backdrop_overrides_every_material_and_preserves_normal_choices() {
         use super::BackdropPref::*;
         for p in [Mica, MicaAlt, Acrylic, Solid, Glass] {
-            assert_eq!(super::resolve_backdrop(p, true, true), Solid);
-            assert_eq!(super::resolve_backdrop(p, false, true), Solid);
-            assert_eq!(super::resolve_backdrop(p, true, false), p);
+            assert_eq!(super::resolve_backdrop(p, true, true, true), Solid);
+            assert_eq!(super::resolve_backdrop(p, false, true, true), Solid);
+            assert_eq!(super::resolve_backdrop(p, true, false, false), p);
+            assert_eq!(super::resolve_backdrop(p, false, true, false), p);
         }
-        assert_eq!(super::resolve_backdrop(Mica, false, false), Solid);
-        assert_eq!(super::resolve_backdrop(MicaAlt, false, false), Solid);
-        assert_eq!(super::resolve_backdrop(Acrylic, false, false), Acrylic);
-        assert_eq!(super::resolve_backdrop(Glass, false, false), Glass);
+        assert_eq!(super::resolve_backdrop(Mica, false, false, false), Solid);
+        assert_eq!(super::resolve_backdrop(MicaAlt, false, false, false), Solid);
+        assert_eq!(super::resolve_backdrop(Acrylic, false, false, false), Acrylic);
+        assert_eq!(super::resolve_backdrop(Glass, false, false, false), Glass);
     }
 
     #[test]

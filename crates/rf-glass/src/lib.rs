@@ -88,6 +88,9 @@ mod tests;
 mod watch;
 mod wgc;
 
+/// Cached Windows build and capability checks shared with rf-win.
+pub mod osver;
+
 /// Held by the tests that draw with the software renderer, which loads every core (it was rf-win's lock, shared with rf-win's timing
 /// tests; a test binary of its own now keeps the two apart, and this keeps the drawing tests from piling up on each other).
 #[cfg(test)]

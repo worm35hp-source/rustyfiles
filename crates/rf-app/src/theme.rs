@@ -47,13 +47,32 @@ fn hex(c: u32) -> Hsla {
 }
 
 /// `c` moved `t` (0..=1) of the way to `to`, channel by channel (0xRRGGBB).
-#[cfg(target_os = "linux")]
 fn mix_rgb(c: u32, to: u32, t: f32) -> u32 {
     let ch = |s: u32| {
         let (a, b) = (((c >> s) & 255) as f32, ((to >> s) & 255) as f32);
         ((a + (b - a) * t).round() as u32).min(255) << s
     };
     ch(16) | ch(8) | ch(0)
+}
+
+/// Opaque Mica approximation; keep the dark/light base dominant for text contrast.
+fn compat_mica_rgb(dark: bool, alt: bool, accent: u32) -> u32 {
+    let (base, share) = match (dark, alt) {
+        (true, false) => (0x202020, 0.10),
+        (true, true) => (0x202020, 0.20),
+        (false, false) => (0xF3F3F3, 0.06),
+        (false, true) => (0xF3F3F3, 0.12),
+    };
+    mix_rgb(base, accent, share)
+}
+
+#[cfg(test)]
+#[test]
+fn compatibility_mica_stays_near_base_and_alt_has_more_tint() {
+    assert_eq!(compat_mica_rgb(true, false, 0xFF0000), 0x361D1D);
+    assert_eq!(compat_mica_rgb(true, true, 0xFF0000), 0x4D1A1A);
+    assert_eq!(compat_mica_rgb(false, false, 0x0000FF), 0xE4E4F4);
+    assert_eq!(compat_mica_rgb(false, true, 0x0000FF), 0xD6D6F4);
 }
 
 fn hexa(c: u32, a: f32) -> Hsla {
@@ -292,6 +311,17 @@ impl Palette {
             // "Solid" material: Windows 11's plain window color instead of Mica. The Black theme stays pure black:
             // its bars and rail are clear, so a grey window ground showed through them as a tinted band (issue 2768)
             p.window_bg = solid_window_bg(&p, crate::settings::theme_override() == crate::settings::ThemePref::Black);
+        }
+        // Older Windows cannot render native Mica. Approximate its quiet opaque
+        // accent tint, without capturing the desktop or changing the saved preference.
+        if crate::settings::mica_emulation_available() && crate::settings::theme_override() != crate::settings::ThemePref::Black {
+            use crate::settings::BackdropPref;
+            if matches!(crate::settings::backdrop_kind(), BackdropPref::Mica | BackdropPref::MicaAlt) {
+                let alt = crate::settings::backdrop_kind() == BackdropPref::MicaAlt;
+                let grey = if p.dark { 0x202020 } else { 0xF3F3F3 };
+                let base = system_accent().map_or(grey, |acc| compat_mica_rgb(p.dark, alt, acc.base()));
+                p.window_bg = hex(base);
+            }
         }
         // Linux (issue 2): no Mica or Acrylic is painted behind the window there; the window is see-through and the compositor's blur
         // (Hyprland, KWin) shows through it instead, so the window's own tint carries the material: nearly opaque for Mica, clearer

@@ -3,7 +3,7 @@ name: Windows 10 compatibility build
 # Builds a test archive only. Never installs the shell, signs, or publishes a release.
 on:
   push:
-    branches: [windows10-compatibility]
+    branches: [windows10-compatibility, win10-next]
   workflow_dispatch:
 
 permissions:
@@ -32,6 +32,21 @@ jobs:
           New-Item -ItemType Directory win10-test -Force | Out-Null
           $a = 'target/release'
           Copy-Item "$a/rustyfiles.exe", "$a/directlook.exe", "$a/rustyfiles-shellguard.exe", "$a/rustyfiles-elevated.exe", "$a/rustyfiles-launcher.exe", "$a/rustyfiles_dialog.dll", LICENSE win10-test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Inventory PE imports
+        shell: pwsh
+        run: |
+          python -m pip install pefile==2024.8.26
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/win10-import-inventory.py win10-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item scripts/Test-WindowsImports.ps1 win10-test
+      - name: Audit imports on build runner (not Windows 10)
+        shell: powershell
+        continue-on-error: true
+        run: powershell.exe -NoProfile -File win10-test/Test-WindowsImports.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: rustyfiles-win10-x64-${{ github.sha }}

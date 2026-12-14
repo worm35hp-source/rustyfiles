@@ -2596,7 +2596,9 @@ fn backdrop_card(p: &Palette, s: &Settings) -> AnyElement {
             notes.push(t!("Bu Windows sürümünde ya da ekran görüntüsü kenarlığı izni kapalıyken rustyfiles pencereleri ekran görüntülerinde, kayıtlarda ve ekran paylaşımında görünmez.").to_string());
         }
         if let Some(why) = crate::glass::failure() {
-            notes.push(t!("Cam başlatılamadı: {reason}. Mica kullanılıyor.").replace("{reason}", &why));
+            let note = t!("Cam başlatılamadı: {reason}. Mica kullanılıyor.");
+            let note = if crate::settings::materials_available() { note.to_string() } else { note.replace("Mica", &t!("Düz").to_string()) };
+            notes.push(note.replace("{reason}", &why));
         }
     }
     shell(p)
